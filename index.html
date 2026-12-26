@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Compare France's Barème Kilométrique (by fiscal CV + 20% EV bonus) against the automatic 10% tax deduction offline on your device.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Frais km vs 10% — France Commute Mileage vs 10% Deduction">
+  <meta property="og:description" content="Compare France's Barème Kilométrique (by fiscal CV + 20% EV bonus) against the automatic 10% tax deduction offline on your device.">
+  <title>Frais km vs 10%</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./calc.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <strong id="appTitle" data-text="appTitle">Frais km vs 10%</strong>
+        <span class="meta-line" dir="ltr">
+          <small id="version"></small>
+          <small class="beta-pill">Beta</small>
+          <small class="byline">by TaiOne</small>
+        </span>
+      </div>
+      <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+    </header>
+
+    <div id="errorBanner" class="error-banner" role="alert" hidden>
+      <span id="errorMessage"></span>
+      <button id="errorRecover" type="button">Reset</button>
+    </div>
+
+    <main class="workspace">
+      <section class="verdict-card" aria-live="polite">
+        <div class="verdict-head">
+          <span class="region-pill" data-text="regionBadge">France · Income Tax</span>
+          <span class="verdict-kicker" data-text="verdictLabel">Tax deduction comparison</span>
+        </div>
+
+        <h1 id="verdictTitle" class="verdict-title">Choose actual expenses (Frais réels)</h1>
+        <p id="verdictDiff" class="verdict-diff">+0 €</p>
+        <p id="taxSaved" class="tax-saved" hidden></p>
+
+        <div class="bars" aria-label="Comparison">
+          <div class="bar-row" id="rowReal">
+            <div class="bar-label-line">
+              <span data-text="realBarLabel">Actual mileage (Barème km)</span>
+              <span class="bar-badges">
+                <span id="evTag" class="mini-tag" data-text="evTag" hidden>+20% electric</span>
+                <span id="otherTag" class="mini-tag" data-text="otherTag" hidden>+ other expenses</span>
+              </span>
+              <strong id="realTotal" class="num" dir="ltr">0 €</strong>
+            </div>
+            <div class="bar-track"><div id="barReal" class="bar-fill bar-real"></div></div>
+          </div>
+
+          <div class="bar-row" id="rowTen">
+            <div class="bar-label-line">
+              <span data-text="tenBarLabel">Automatic 10% deduction</span>
+              <span id="tenNote" class="mini-tag" hidden></span>
+              <strong id="tenTotal" class="num" dir="ltr">0 €</strong>
+            </div>
+            <div class="bar-track"><div id="barTen" class="bar-fill bar-ten"></div></div>
+          </div>
+        </div>
+
+        <div class="formula-box">
+          <span class="formula-kicker" data-text="formulaLabel">Calculation breakdown</span>
+          <p id="formulaText" class="formula-text num"></p>
+        </div>
+
+        <div class="card-actions">
+          <button id="share" type="button" class="primary-btn" data-text="shareBtn">Share / Copy</button>
+          <button id="reset" type="button" class="secondary-btn" data-text="resetBtn">Reset</button>
+        </div>
+
+        <p class="disclaimer" data-text="disclaimerShort"></p>
+      </section>
+
+      <section class="inputs-card" aria-label="Parameters">
+        <div class="field">
+          <label for="salary" data-text="salaryLabel">Annual taxable salary (€)</label>
+          <div class="input-unit">
+            <input id="salary" type="number" inputmode="decimal" min="0" max="10000000" step="500" value="35000">
+            <span class="unit" dir="ltr">€</span>
+          </div>
+          <small class="hint" data-text="salaryHint">Pre-deduction salary (boxes 1AJ–1DP)</small>
+        </div>
+
+        <div class="field">
+          <span class="field-label" data-text="cvLabel">Vehicle fiscal horsepower (carte grise P.6)</span>
+          <div class="segmented cv-grid" id="cvGroup" role="group">
+            <button id="cv3" type="button" class="seg-btn" data-cv="3" data-text="cv3" aria-pressed="false">≤ 3 CV</button>
+            <button id="cv4" type="button" class="seg-btn" data-cv="4" data-text="cv4" aria-pressed="false">4 CV</button>
+            <button id="cv5" type="button" class="seg-btn" data-cv="5" data-text="cv5" aria-pressed="true">5 CV</button>
+            <button id="cv6" type="button" class="seg-btn" data-cv="6" data-text="cv6" aria-pressed="false">6 CV</button>
+            <button id="cv7" type="button" class="seg-btn" data-cv="7" data-text="cv7" aria-pressed="false">≥ 7 CV</button>
+          </div>
+        </div>
+
+        <label class="switch-row" for="evBonus">
+          <span class="switch-copy">
+            <strong data-text="evLabel">100% electric vehicle</strong>
+            <small data-text="evSub">+20% statutory bonus on mileage scale</small>
+          </span>
+          <input id="evBonus" type="checkbox" role="switch">
+        </label>
+
+        <div class="field">
+          <div class="field-top">
+            <span class="field-label" data-text="distModeLabel">Annual business / commute distance</span>
+            <span class="counted-pill num"><span data-text="countedKmLabel">Counted distance</span>: <strong id="countedKm" dir="ltr">10 750 km</strong></span>
+          </div>
+          <div class="segmented two-col" role="group">
+            <button id="modeTrip" type="button" class="seg-btn" data-mode="trip" data-text="modeTrip" aria-pressed="true">Daily commute</button>
+            <button id="modeAnnual" type="button" class="seg-btn" data-mode="annual" data-text="modeAnnual" aria-pressed="false">Annual total</button>
+          </div>
+
+          <div id="tripPanel" class="sub-panel">
+            <div class="two-inputs">
+              <div class="sub-field">
+                <label for="oneWayKm" data-text="oneWayLabel">One-way (km)</label>
+                <div class="input-unit">
+                  <input id="oneWayKm" type="number" inputmode="decimal" min="0" max="500" step="1" value="25">
+                  <span class="unit" dir="ltr">km</span>
+                </div>
+              </div>
+              <div class="sub-field">
+                <label for="workDays" data-text="daysLabel">Workdays / year</label>
+                <div class="input-unit">
+                  <input id="workDays" type="number" inputmode="numeric" min="0" max="366" step="1" value="215">
+                  <span class="unit" dir="ltr">j</span>
+                </div>
+              </div>
+            </div>
+            <label class="check-row" for="cap40">
+              <input id="cap40" type="checkbox" checked>
+              <span data-text="cap40Label">Cap at 40 km one-way (standard rule)</span>
+            </label>
+            <p id="cap40Warn" class="warn-note" data-text="cap40Warn" hidden></p>
+          </div>
+
+          <div id="annualPanel" class="sub-panel" hidden>
+            <div class="sub-field">
+              <label for="annualKm" data-text="annualKmLabel">Annual kilometers (km)</label>
+              <div class="input-unit">
+                <input id="annualKm" type="number" inputmode="numeric" min="0" max="300000" step="100" value="10750">
+                <span class="unit" dir="ltr">km</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="two-inputs optional-row">
+          <div class="sub-field">
+            <label for="otherExpenses" data-text="otherExpensesLabel">Other actual expenses (€, optional)</label>
+            <div class="input-unit">
+              <input id="otherExpenses" type="number" inputmode="decimal" min="0" max="100000" step="50" value="0">
+              <span class="unit" dir="ltr">€</span>
+            </div>
+            <small class="hint" data-text="otherExpensesHint">Tolls, parking, justified work meals</small>
+          </div>
+
+          <div class="sub-field">
+            <label for="tmiRate" data-text="tmiLabel">Marginal tax rate (TMI)</label>
+            <select id="tmiRate">
+              <option value="0" data-text="tmiNone">—</option>
+              <option value="11" dir="ltr">11 %</option>
+              <option value="30" dir="ltr">30 %</option>
+              <option value="41" dir="ltr">41 %</option>
+              <option value="45" dir="ltr">45 %</option>
+            </select>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help &amp; official tax scale</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <div class="pref-box">
+      <label for="language" data-text="language">Interface language</label>
+      <select id="language" aria-label="Language"></select>
+    </div>
+
+    <div class="guide-section">
+      <h3 data-text="guideScaleTitle"></h3>
+      <p id="guideScaleBody"></p>
+      <div class="table-wrap">
+        <table class="scale-table num" dir="ltr">
+          <thead>
+            <tr>
+              <th>CV</th>
+              <th>≤ 5 000 km</th>
+              <th>5 001 – 20 000 km</th>
+              <th>&gt; 20 000 km</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>≤ 3 CV</td><td>d × 0,529</td><td>(d × 0,316) + 1 065</td><td>d × 0,370</td></tr>
+            <tr><td>4 CV</td><td>d × 0,606</td><td>(d × 0,340) + 1 330</td><td>d × 0,407</td></tr>
+            <tr><td>5 CV</td><td>d × 0,636</td><td>(d × 0,357) + 1 395</td><td>d × 0,427</td></tr>
+            <tr><td>6 CV</td><td>d × 0,665</td><td>(d × 0,374) + 1 457</td><td>d × 0,447</td></tr>
+            <tr><td>≥ 7 CV</td><td>d × 0,697</td><td>(d × 0,394) + 1 515</td><td>d × 0,470</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 data-text="guideRule10Title"></h3>
+      <p id="guideRule10Body"></p>
+
+      <h3 data-text="guide40Title"></h3>
+      <p id="guide40Body"></p>
+
+      <h3 data-text="guidePrivacyTitle"></h3>
+      <p id="guidePrivacyBody"></p>
+
+      <h3 data-text="guideDisclaimerTitle"></h3>
+      <p id="guideDisclaimerBody"></p>
+    </div>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="fr-frais-km.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=fr-frais-km&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="undoReset" type="button" hidden data-text="undoBtn">Undo</button>
+  </div>
+</body>
+</html>
