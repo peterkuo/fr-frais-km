@@ -50,3 +50,11 @@
 - **待實機人工目視**：iOS Safari / Android Chrome 加入主畫面實機安裝與頂端安全區留白待發版後抽測。
 - **後續轉正（移除 Beta）前**：依 `webapp-kit/languages.md` 與 `PERSONA-QA.md`，若決定轉為正式版，需補齊 18 語系 UI 翻譯、更新 `tools/verify.mjs` 並通過 5 角色黑盒假人驗貨。
 - **GH 發布員接手動作**：建立公開倉 `peterkuo/fr-frais-km` → 推送 `main` 並啟用 GitHub Pages → 線上驗收 `https://peterkuo.github.io/fr-frais-km/` → 投遞 `webApps` 公開目錄並標記 `data-region="FR"` 與 `Beta` 標籤。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-26T10:54:31.193Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/fr-frais-km（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/fr-frais-km/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs fr-frais-km --sync --queue` 投遞至 `webApps` 待合批收錄。
