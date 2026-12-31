@@ -99,7 +99,8 @@ const messages = {
     "guidePrivacyTitle": "100 % local et confidentiel",
     "guidePrivacyBody": "Tous les calculs s’exécutent **localement dans votre navigateur**. Aucun salaire ni kilométrage n’est transmis à un serveur.",
     "guideDisclaimerTitle": "Avertissement légal",
-    "guideDisclaimerBody": "Outil de simulation **à titre strictement indicatif**. Il ne remplace pas la notice officielle ni un conseil fiscal personnalisé. Vérifiez toujours vos montants sur **impots.gouv.fr**."
+    "guideDisclaimerBody": "Outil de simulation **à titre strictement indicatif**. Il ne remplace pas la notice officielle ni un conseil fiscal personnalisé. Vérifiez toujours vos montants sur **impots.gouv.fr**.",
+    "shareApp": "Partager cette app"
   },
   "en": {
     "name": "English",
@@ -197,7 +198,8 @@ const messages = {
     "guidePrivacyTitle": "100% local & private",
     "guidePrivacyBody": "All calculations run **locally in your browser**. Neither your salary nor your mileage ever leaves your device.",
     "guideDisclaimerTitle": "Legal disclaimer",
-    "guideDisclaimerBody": "This simulator is provided **for informational purposes only** and does not constitute formal tax advice. Always verify your final return on **impots.gouv.fr**."
+    "guideDisclaimerBody": "This simulator is provided **for informational purposes only** and does not constitute formal tax advice. Always verify your final return on **impots.gouv.fr**.",
+    "shareApp": "Share this app"
   }
 };
 
