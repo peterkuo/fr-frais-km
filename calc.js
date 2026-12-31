@@ -1,23 +1,64 @@
 'use strict';
 
-// Official French Barème Kilométrique (voitures — arrêté du 27 mars 2023, inchangé pour revenus 2024/2025)
-// et abattement forfaitaire de 10 % (revenus 2025, déclaration 2026 : plancher 509 €, plafond 14 555 €).
+// French Barème Kilométrique & Abattement forfaitaire de 10 % adapter backed by calculator-kit.
+// All statutory arithmetic runs in exact BigInt minor/scaled units inside CalculatorKit + CalculatorDescriptor.
+// Zero duplicated rate tables: TAX_CONSTANTS and LAW_META derive directly from CalculatorDescriptor.
+const _CK = (typeof require === 'function' && typeof module !== 'undefined')
+  ? require('./calc-kit.js')
+  : globalThis.CalculatorKit;
+const _DESC = (typeof require === 'function' && typeof module !== 'undefined')
+  ? require('./calc-descriptor.js')
+  : globalThis.CalculatorDescriptor;
+
+if (!_CK || !_DESC) {
+  throw new Error('CalculatorKit or CalculatorDescriptor failed to load.');
+}
+
+const LAW_META = Object.freeze({
+  region: _DESC.LAW_META.region,
+  taxYear: _DESC.LAW_META.taxYear,
+  effectiveFrom: _DESC.LAW_META.effectiveFrom,
+  effectiveTo: _DESC.LAW_META.effectiveTo,
+  reviewDue: _DESC.LAW_META.reviewDue,
+  authority: _DESC.LAW_META.authority,
+  officialUrl: _DESC.LAW_META.officialUrl,
+  timeZone: _DESC.LAW_META.timeZone
+});
+
+function checkReviewDueStatus(now = new Date()) {
+  if (!LAW_META.reviewDue) return { due: false, localDate: null };
+  return _CK.checkLawReviewDue(LAW_META, now);
+}
+
+const _P = _DESC.params.fr2026;
+function _buildScaleRow(cvKey) {
+  const tiers = _P.baremeByCv[String(cvKey)].tiers;
+  return Object.freeze({
+    upTo5k: Number(tiers[0].rateNum) / 1000,
+    midRate: Number(tiers[1].rateNum) / 1000,
+    midFixed: Number(tiers[1].fixedMinor) / 1000,
+    over20k: Number(tiers[2].rateNum) / 1000
+  });
+}
+
 const TAX_CONSTANTS = Object.freeze({
   yearIncome: 2025,
   yearFiling: 2026,
   deductionRate: 0.10,
-  deductionFloor: 509,
-  deductionCeiling: 14555,
-  evBonusRate: 0.20,
-  commuteCapKm: 40,
+  deductionFloor: Number(_P.deductionFloorCents) / 100,
+  deductionCeiling: Number(_P.deductionCeilingMilliEur) / 1000,
+  evBonusRate: (Number(_P.evMultiplierPct) - 100) / 100,
+  commuteCapKm: Number(_P.commuteCapX100) / 100,
   scales: Object.freeze({
-    3: Object.freeze({ upTo5k: 0.529, midRate: 0.316, midFixed: 1065, over20k: 0.370 }),
-    4: Object.freeze({ upTo5k: 0.606, midRate: 0.340, midFixed: 1330, over20k: 0.407 }),
-    5: Object.freeze({ upTo5k: 0.636, midRate: 0.357, midFixed: 1395, over20k: 0.427 }),
-    6: Object.freeze({ upTo5k: 0.665, midRate: 0.374, midFixed: 1457, over20k: 0.447 }),
-    7: Object.freeze({ upTo5k: 0.697, midRate: 0.394, midFixed: 1515, over20k: 0.470 })
+    3: _buildScaleRow(3),
+    4: _buildScaleRow(4),
+    5: _buildScaleRow(5),
+    6: _buildScaleRow(6),
+    7: _buildScaleRow(7)
   })
 });
+
+const _ENGINE = _CK.createCalculatorEngine(_DESC);
 
 function clampNumber(value, min, max) {
   const n = Number(value);
@@ -32,94 +73,116 @@ function normalizeCv(cv) {
   return n;
 }
 
+function formatFrenchInput(value, digits = 0) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) return '0';
+  if (digits === 0) return String(Math.round(n));
+  const fixed = n.toFixed(digits).replace(/0+$/, '').replace(/\.$/, '');
+  return fixed.replace('.', ',');
+}
+
+function evaluateDescriptor(rawInputs, options = {}) {
+  return _ENGINE.evaluate(rawInputs, options);
+}
+
 function computeKilometricScale(cvValue, distanceKm, isElectric) {
   const cv = normalizeCv(cvValue);
-  const d = Math.max(0, Number(distanceKm) || 0);
+  const d = clampNumber(distanceKm, 0, 300000);
+  const kmInt = Math.round(d);
   const row = TAX_CONSTANTS.scales[cv];
-
-  let bracket = 'upTo5k';
-  let baseAmount = 0;
-  if (d <= 0) {
-    baseAmount = 0;
-  } else if (d <= 5000) {
-    bracket = 'upTo5k';
-    baseAmount = d * row.upTo5k;
-  } else if (d <= 20000) {
-    bracket = 'mid';
-    baseAmount = d * row.midRate + row.midFixed;
-  } else {
-    bracket = 'over20k';
-    baseAmount = d * row.over20k;
-  }
-
-  const evMultiplier = isElectric ? 1 + TAX_CONSTANTS.evBonusRate : 1;
-  const totalExact = baseAmount * evMultiplier;
-
+  const res = _ENGINE.evaluate({
+    salary: '0',
+    cv: String(cv),
+    isElectric: Boolean(isElectric),
+    distanceMode: 'annual',
+    oneWayKm: '0',
+    workDays: '0',
+    capAt40: true,
+    annualKm: String(kmInt),
+    otherExpenses: '0',
+    tmiRate: '0'
+  });
+  const o = res.snapshot.outputs;
+  const evMultiplier = Number(o.evMultiplierPct) / 100;
+  const baseMilli = BigInt(o.baseMilliEur);
+  const evPct = BigInt(o.evMultiplierPct);
+  const baseExact = Number(baseMilli) / 1000;
+  const totalExact = Number(baseMilli * evPct) / 100000;
   return {
     cv,
-    distanceKm: d,
-    bracket,
+    distanceKm: kmInt,
+    bracket: o.bracket,
     row,
-    baseExact: baseAmount,
+    baseExact,
     evMultiplier,
-    totalExact
+    totalExact,
+    deductionCents: Number(o.deductionCents),
+    deductionRounded2: Number(o.deductionCents) / 100,
+    deductionRounded: Number(o.deductionWholeEur)
   };
 }
 
 function computeTenPercentDeduction(salaryInput) {
-  const salary = Math.max(0, Number(salaryInput) || 0);
-  if (salary <= 0) {
-    return { salary: 0, raw: 0, finalExact: 0, finalRounded: 0, status: 'zero' };
-  }
-  const raw = salary * TAX_CONSTANTS.deductionRate;
-  let status = 'standard';
-  let finalExact = raw;
-  if (salary < TAX_CONSTANTS.deductionFloor) {
-    status = 'salaryCap';
-    finalExact = salary;
-  } else if (raw < TAX_CONSTANTS.deductionFloor) {
-    status = 'floor';
-    finalExact = TAX_CONSTANTS.deductionFloor;
-  } else if (raw > TAX_CONSTANTS.deductionCeiling) {
-    status = 'ceiling';
-    finalExact = TAX_CONSTANTS.deductionCeiling;
-  }
+  const salary = clampNumber(salaryInput, 0, 10000000);
+  const res = _ENGINE.evaluate({
+    salary: formatFrenchInput(salary, 2),
+    cv: '5',
+    isElectric: false,
+    distanceMode: 'annual',
+    oneWayKm: '0',
+    workDays: '0',
+    capAt40: true,
+    annualKm: '0',
+    otherExpenses: '0',
+    tmiRate: '0'
+  });
+  const o = res.snapshot.outputs;
   return {
     salary,
-    raw,
-    finalExact,
-    finalRounded: Math.round(finalExact),
-    status
+    raw: Number(o.tenRawCents) / 100,
+    finalExact: Number(o.tenDeductionCents) / 100,
+    finalRounded: Number(o.tenDeductionWholeEur),
+    status: o.tenStatus
   };
 }
 
-function calculateComparison(input = {}) {
+function calculateComparison(input = {}, options = {}) {
   const salary = clampNumber(input.salary ?? 35000, 0, 10000000);
   const cv = normalizeCv(input.cv ?? 5);
   const isElectric = Boolean(input.isElectric);
   const distanceMode = input.distanceMode === 'annual' ? 'annual' : 'trip';
   const oneWayRaw = clampNumber(input.oneWayKm ?? 25, 0, 500);
-  const workDays = clampNumber(input.workDays ?? 215, 0, 366);
+  const workDays = Math.round(clampNumber(input.workDays ?? 215, 0, 366));
   const capAt40 = input.capAt40 !== false;
-  const annualInputKm = clampNumber(input.annualKm ?? 10750, 0, 300000);
+  const annualInputKm = Math.round(clampNumber(input.annualKm ?? 10750, 0, 300000));
   const otherExpenses = clampNumber(input.otherExpenses ?? 0, 0, 100000);
   const tmiRate = [0, 11, 30, 41, 45].includes(Number(input.tmiRate)) ? Number(input.tmiRate) : 0;
 
-  const effectiveOneWay = capAt40 ? Math.min(oneWayRaw, TAX_CONSTANTS.commuteCapKm) : oneWayRaw;
-  const exceeded40 = distanceMode === 'trip' && oneWayRaw > TAX_CONSTANTS.commuteCapKm;
-  const countedKm = distanceMode === 'trip'
-    ? Math.round(effectiveOneWay * 2 * workDays)
-    : Math.round(annualInputKm);
+  const evalOpts = options.evaluationDate ? { evaluationDate: options.evaluationDate } : {};
+  const res = _ENGINE.evaluate({
+    salary: formatFrenchInput(salary, 2),
+    cv: String(cv),
+    isElectric,
+    distanceMode,
+    oneWayKm: formatFrenchInput(oneWayRaw, 2),
+    workDays: String(workDays),
+    capAt40,
+    annualKm: String(annualInputKm),
+    otherExpenses: formatFrenchInput(otherExpenses, 2),
+    tmiRate: String(tmiRate)
+  }, evalOpts);
 
-  const kmCalc = computeKilometricScale(cv, countedKm, isElectric);
-  const realTotalExact = kmCalc.totalExact + otherExpenses;
-  const realTotalRounded = Math.round(realTotalExact);
-  const tenCalc = computeTenPercentDeduction(salary);
+  if (!res.actionsAllowed || !res.snapshot) {
+    throw new Error(`Calculation rejected by engine: ${res.reason} (${res.errorField})`);
+  }
 
-  const diff = realTotalRounded - tenCalc.finalRounded;
-  const winner = diff > 0 ? 'real' : diff < 0 ? 'ten' : 'tie';
-  const absDiff = Math.abs(diff);
-  const estimatedTaxDelta = tmiRate > 0 ? Math.round((absDiff * tmiRate) / 100) : 0;
+  const o = res.snapshot.outputs;
+  const row = TAX_CONSTANTS.scales[cv];
+  const evMultiplier = Number(o.evMultiplierPct) / 100;
+  const kmScale5 = BigInt(o.baseMilliEur) * BigInt(o.evMultiplierPct);
+  const kmTotalExact = Number(kmScale5) / 100000;
+  const otherCents = BigInt(Math.round(otherExpenses * 100));
+  const realTotalExact = Number(kmScale5 + otherCents * 1000n) / 100000;
 
   return {
     salary,
@@ -127,28 +190,52 @@ function calculateComparison(input = {}) {
     isElectric,
     distanceMode,
     oneWayRaw,
-    effectiveOneWay,
-    exceeded40,
+    effectiveOneWay: Number(o.effectiveOneWayX100) / 100,
+    exceeded40: o.exceeded40,
     workDays,
     capAt40,
-    countedKm,
+    countedKm: Number(o.countedKm),
     otherExpenses,
     tmiRate,
-    kmCalc,
+    kmCalc: {
+      cv,
+      distanceKm: Number(o.countedKm),
+      bracket: o.bracket,
+      row,
+      baseExact: Number(o.baseMilliEur) / 1000,
+      evMultiplier,
+      totalExact: kmTotalExact,
+      deductionCents: Number(o.deductionCents),
+      deductionRounded2: Number(o.deductionCents) / 100
+    },
     realTotalExact,
-    realTotalRounded,
-    tenCalc,
-    winner,
-    diff,
-    absDiff,
-    estimatedTaxDelta
+    realTotalCents: Number(o.realTotalCents),
+    realTotalRounded: Number(o.realTotalWholeEur),
+    tenCalc: {
+      salary,
+      raw: Number(o.tenRawCents) / 100,
+      finalExact: Number(o.tenDeductionCents) / 100,
+      finalRounded: Number(o.tenDeductionWholeEur),
+      status: o.tenStatus
+    },
+    winner: o.winner,
+    diff: Number(o.diffEur),
+    absDiff: Number(o.absDiffEur),
+    estimatedTaxDelta: Number(o.estimatedTaxDeltaEur),
+    taxableBaseRealEur: Number(o.taxableBaseRealEur),
+    taxableBaseTenEur: Number(o.taxableBaseTenEur),
+    ruleSetId: res.ruleSetId,
+    reviewNotice: res.reviewNotice
   };
 }
 
 if (typeof module !== 'undefined') {
   module.exports = {
+    LAW_META,
+    checkReviewDueStatus,
     TAX_CONSTANTS,
     normalizeCv,
+    evaluateDescriptor,
     computeKilometricScale,
     computeTenPercentDeduction,
     calculateComparison

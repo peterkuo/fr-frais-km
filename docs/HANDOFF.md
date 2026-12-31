@@ -60,3 +60,32 @@
 - **公關佇列**：已透過 `publish-app.mjs fr-frais-km --sync --queue` 投遞至 `webApps` 待合批收錄。
 
 - 2026-12-27 (v002): 依 R105/R154 補齊 `[hidden] { display: none !important; }` / `#toast:not(:popover-open):not(.show)` 防護，`stability-lint` 0 錯誤與 `stability-smoke` 8/8 通過。
+
+## v003 本機候選
+
+phase6 wave4 FR-FRAIS-KM-P2-001 負年里程仍給出扣除比較 local_candidate、FR-FRAIS-KM-P3-001 說明缺少作品目錄入口 local_candidate。Chrome 與離線版原例、邊界及恢復紀錄見 _codex-review/lifecycle-20261229/phase6/wave4/T4/fr-frais-km.json。未提交、發布或獨立驗收。
+
+## 本機交接
+
+phase9 T4 v003 本機靜態增量。0 錯誤、5 警告 → 0 錯誤、2 警告。LAW_META、複核期限缺完整適用起訖、原始複核日及官方依據，兩項保留待查。 Chrome 桌機與手機尺寸、網頁與離線證據見 _codex-review/lifecycle-20261229/phase9/T4/fr-frais-km.json。未提交、發布或獨立驗收。
+
+## v003 同位取代完成紀錄（A 軌 `calculator-kit` v1.1.0 / UI v1.2.0｜2027-01-01）
+
+- **身分延續**：原倉 `peterkuo/fr-frais-km`、原網址 `https://peterkuo.github.io/fr-frais-km/`、原 `manifest.webmanifest`（`scope: "./"`、`start_url: "./"`、`data-region="FR"`、`fr`+`en` 豁免）、原儲存鍵 `fr-frais-km.state.v1`（雙向無損鏡像至 `fr-frais-km.state.v2`）。
+- **Parity Matrix 摘要（零功能閹割）**：
+  - `FR-KM-01..05`（Barème Kilométrique 3–7 CV+、純電 +20%、每日通勤/年總雙模式、40 km 上限提醒、10% 自動扣抵 509/14,555 € 上下限與薪資上限、其他費用與 TMI 節稅估算）：**`improved` / `preserved`**，全數改走 `calculator-kit` 精確 `BigInt` 縮放運算（`calc-kit.js` + `calc-descriptor.js` + `calc.js` 相容匯出）。
+  - **修復 2 筆舊版 IEEE-754 浮點誤差**（已釘入 `tools/oracles/index.json` 永久回歸）：
+    - `FR-KM-FLOAT-FIX-7CV-EV-5000`：`7 CV+, EV, 5 000 km, +0,50 €` 舊版 `4 182 €` → 正確 `4 183 €`（精確 `4 182,50 €` HALF_UP）。
+    - `FR-KM-FLOAT-FIX-4CV-EV-53325`：`4 CV, EV, 91,31 km × 2 × 292 j, +562,57 €` 舊版 `26 606 €` → 正確 `26 607 €`（精確 `26 606,50 €` HALF_UP）。
+  - `FR-KM-06`（`FR-FRAIS-KM-P2-001` 負年里程與全 5 欄位無效草稿防護）：**`improved`**（`aria-invalid` + 雙語警示 + `CalculatorKit.retractDerivedOutputs` 撤回衍生數值至 `—` + 視覺淡化停用 `#share` + Reset/切換恢復，不再整卡隱藏留空洞）。
+  - `FR-KM-07`（儲存遷移與回退）：**`preserved` + `improved`**（`CalculatorKit.createRevisionSafeStorage` 非破壞 `v1 -> v2` 遷移、跨分頁衝突防護與 `v1` 無損鏡像）。
+  - `FR-KM-08..10`（零個資分享＋`copyWithSelection` 備援、R098/R099 Undo Toast `#undoReset ≥44px`、「？」彈窗 `#moreApps` R110）：**`preserved`**（`privacy.share = "none"`，`shareFragment === ""`）。
+  - `FR-KM-11`（`LAW_META` + `reviewDue: 2027-03-01` 黃條 `#lawReviewBanner`，Europe/Paris 時區）：**`improved`**（消除原本 2 個 lint 警告）。
+  - `FR-KM-12`（`docs/REVIEW.md` 建議）：**`improved`**（`#tmiRate` 預設改 `None (optional)` / `Optionnel` 零截字且輸入框水平對齊；桌機 `1280×800` `shRatio: 1.01`）。
+- **驗收證據（全綠）**：
+  - `check-law-spec.mjs fr-frais-km --require-r0-verified` → PASS（`R0-VERIFIED`, 2 official URLs, 5 spot checks, 2 log rows）
+  - 三方對拍（舊引擎 × 新引擎 × 獨立 Oracle）：**2,471 組**（`matched: 2469`、`legacyBugsFixed: 2`、`regressions: 0`、`bothWrong: 0`、`unresolved: 0`、`invariantFailures: 0`、7,413 項不變量通過、20/20 Oracle 精確一致）
+  - 突變測試：**8/8** 攔截；雙向遷移與回退演練（含 `corrupt-v2-preserved`）：**PASS**
+  - `node --test tools/verify.mjs` → **22/22 PASS**
+  - `node tools/verify-calc-app.mjs fr-frais-km --require-law-spec --smoke` → **`ok: true`（20 Oracles, 12 R230 checks, `stability-lint --strict` 0 error / 0 warn, `stability-smoke` 8/8 gates）**
+  - 雙端 Chrome CDP 實拍與評審團 2.1 自評：**95 / 100（0 P0 / 0 P1）**（桌機 `1280×800` `hdrHeight: 44px`, `shRatio: 1.01`, `overflow: false`, `smallButtons: []`；手機 `390×844` `hdrHeight: 44px`, `overflow: false`, `smallButtons: []`, `verdictTop: 70`；`file://offline.html` 互動零報錯）

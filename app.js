@@ -3,6 +3,7 @@
 const el = id => document.getElementById(id);
 const LANG_KEY = 'fr-frais-km.language';
 const STATE_KEY = 'fr-frais-km.state.v1';
+const STATE_V2_KEY = 'fr-frais-km.state.v2';
 
 const DEFAULT_STATE = Object.freeze({
   schemaVersion: 1,
@@ -18,6 +19,14 @@ const DEFAULT_STATE = Object.freeze({
   tmiRate: 0
 });
 
+const NUMERIC_RULES = Object.freeze({
+  salary: { min: 0, max: 10000000, integer: false, maxDecimals: 2, mode: null },
+  oneWayKm: { min: 0, max: 500, integer: false, maxDecimals: 2, mode: 'trip' },
+  workDays: { min: 0, max: 366, integer: true, maxDecimals: 0, mode: 'trip' },
+  annualKm: { min: 0, max: 300000, integer: true, maxDecimals: 0, mode: 'annual' },
+  otherExpenses: { min: 0, max: 100000, integer: false, maxDecimals: 2, mode: null }
+});
+
 const CV_BUTTON_IDS = ['cv3', 'cv4', 'cv5', 'cv6', 'cv7'];
 const dialog = document.querySelector('dialog');
 const language = el('language');
@@ -27,6 +36,99 @@ const undoResetBtn = el('undoReset');
 
 let toastTimer = 0;
 let pendingUndoState = null;
+const invalidDrafts = new Map();
+
+function normalizeStateV1(parsed) {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { ...DEFAULT_STATE };
+  return {
+    schemaVersion: 1,
+    salary: Number.isFinite(Number(parsed.salary)) ? Math.min(10000000, Math.max(0, Number(parsed.salary))) : DEFAULT_STATE.salary,
+    cv: [3, 4, 5, 6, 7].includes(Number(parsed.cv)) ? Number(parsed.cv) : DEFAULT_STATE.cv,
+    isElectric: Boolean(parsed.isElectric),
+    distanceMode: parsed.distanceMode === 'annual' ? 'annual' : 'trip',
+    oneWayKm: Number.isFinite(Number(parsed.oneWayKm)) ? Math.min(500, Math.max(0, Number(parsed.oneWayKm))) : DEFAULT_STATE.oneWayKm,
+    workDays: Number.isFinite(Number(parsed.workDays)) ? Math.min(366, Math.max(0, Math.round(Number(parsed.workDays)))) : DEFAULT_STATE.workDays,
+    capAt40: parsed.capAt40 !== false,
+    annualKm: Number.isFinite(Number(parsed.annualKm)) ? Math.min(300000, Math.max(0, Math.round(Number(parsed.annualKm)))) : DEFAULT_STATE.annualKm,
+    otherExpenses: Number.isFinite(Number(parsed.otherExpenses)) ? Math.min(100000, Math.max(0, Number(parsed.otherExpenses))) : DEFAULT_STATE.otherExpenses,
+    tmiRate: [0, 11, 30, 41, 45].includes(Number(parsed.tmiRate)) ? Number(parsed.tmiRate) : DEFAULT_STATE.tmiRate
+  };
+}
+
+function v1ToV2(v1) {
+  const s = normalizeStateV1(v1);
+  return {
+    schemaVersion: 2,
+    salary: s.salary,
+    cv: s.cv,
+    isElectric: s.isElectric,
+    distanceMode: s.distanceMode,
+    oneWayKm: s.oneWayKm,
+    workDays: s.workDays,
+    capAt40: s.capAt40,
+    annualKm: s.annualKm,
+    otherExpenses: s.otherExpenses,
+    tmiRate: s.tmiRate
+  };
+}
+
+function v2ToV1(v2) {
+  return {
+    lossless: true,
+    v1State: normalizeStateV1(v2)
+  };
+}
+
+function isValidV2(obj) {
+  return Boolean(
+    obj &&
+    typeof obj === 'object' &&
+    !Array.isArray(obj) &&
+    obj.schemaVersion === 2 &&
+    Number.isFinite(Number(obj.salary)) && Number(obj.salary) >= 0 && Number(obj.salary) <= 10000000 &&
+    [3, 4, 5, 6, 7].includes(Number(obj.cv)) &&
+    typeof obj.isElectric === 'boolean' &&
+    (obj.distanceMode === 'trip' || obj.distanceMode === 'annual') &&
+    Number.isFinite(Number(obj.oneWayKm)) && Number(obj.oneWayKm) >= 0 && Number(obj.oneWayKm) <= 500 &&
+    Number.isFinite(Number(obj.workDays)) && Number(obj.workDays) >= 0 && Number(obj.workDays) <= 366 &&
+    typeof obj.capAt40 === 'boolean' &&
+    Number.isFinite(Number(obj.annualKm)) && Number(obj.annualKm) >= 0 && Number(obj.annualKm) <= 300000 &&
+    Number.isFinite(Number(obj.otherExpenses)) && Number(obj.otherExpenses) >= 0 && Number(obj.otherExpenses) <= 100000 &&
+    [0, 11, 30, 41, 45].includes(Number(obj.tmiRate))
+  );
+}
+
+const CK = globalThis.CalculatorKit;
+const stateStorage = CK.createRevisionSafeStorage({
+  appId: 'fr-frais-km',
+  legacyKey: STATE_KEY,
+  v2Key: STATE_V2_KEY,
+  targetSchemaVersion: 2,
+  defaultState: v1ToV2(DEFAULT_STATE),
+  validateV2: isValidV2,
+  transformV1ToV2: v1ToV2,
+  projectV2ToV1: v2ToV1
+});
+
+function readState() {
+  try {
+    const loaded = stateStorage.load();
+    return normalizeStateV1(loaded.state);
+  } catch {
+    return { ...DEFAULT_STATE };
+  }
+}
+
+function saveState(nextState) {
+  try {
+    const res = stateStorage.save(v1ToV2(nextState));
+    if (res && !res.saved && res.conflict && res.reason === 'external-tab-conflict') {
+      showToast(currentLang() === 'fr'
+        ? 'Autre onglet détecté — rechargez pour synchroniser'
+        : 'Updated in another tab — reload to sync');
+    }
+  } catch {}
+}
 
 function showToast(message, options = {}) {
   if (!toast || !toastText) return;
@@ -73,8 +175,15 @@ function setupGlobalErrorEscape() {
     banner.hidden = false;
   };
   recover.onclick = () => {
-    try { localStorage.removeItem(STATE_KEY); } catch {}
+    try {
+      localStorage.removeItem(STATE_KEY);
+      localStorage.removeItem(STATE_V2_KEY);
+      localStorage.removeItem(STATE_V2_KEY + '.lock');
+      localStorage.removeItem(STATE_V2_KEY + '.mirror');
+    } catch {}
+    invalidDrafts.clear();
     state = { ...DEFAULT_STATE };
+    stateStorage.load();
     syncInputValuesFromState();
     translate();
     banner.hidden = true;
@@ -83,36 +192,6 @@ function setupGlobalErrorEscape() {
   window.addEventListener('unhandledrejection', showFallback);
 }
 setupGlobalErrorEscape();
-
-function readState() {
-  try {
-    const raw = localStorage.getItem(STATE_KEY);
-    if (!raw) return { ...DEFAULT_STATE };
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { ...DEFAULT_STATE };
-    return {
-      schemaVersion: 1,
-      salary: Number.isFinite(Number(parsed.salary)) ? Math.max(0, Number(parsed.salary)) : DEFAULT_STATE.salary,
-      cv: [3, 4, 5, 6, 7].includes(Number(parsed.cv)) ? Number(parsed.cv) : DEFAULT_STATE.cv,
-      isElectric: Boolean(parsed.isElectric),
-      distanceMode: parsed.distanceMode === 'annual' ? 'annual' : 'trip',
-      oneWayKm: Number.isFinite(Number(parsed.oneWayKm)) ? Math.max(0, Number(parsed.oneWayKm)) : DEFAULT_STATE.oneWayKm,
-      workDays: Number.isFinite(Number(parsed.workDays)) ? Math.max(0, Number(parsed.workDays)) : DEFAULT_STATE.workDays,
-      capAt40: parsed.capAt40 !== false,
-      annualKm: Number.isFinite(Number(parsed.annualKm)) ? Math.max(0, Number(parsed.annualKm)) : DEFAULT_STATE.annualKm,
-      otherExpenses: Number.isFinite(Number(parsed.otherExpenses)) ? Math.max(0, Number(parsed.otherExpenses)) : DEFAULT_STATE.otherExpenses,
-      tmiRate: [0, 11, 30, 41, 45].includes(Number(parsed.tmiRate)) ? Number(parsed.tmiRate) : DEFAULT_STATE.tmiRate
-    };
-  } catch {
-    return { ...DEFAULT_STATE };
-  }
-}
-
-function saveState(nextState) {
-  try {
-    localStorage.setItem(STATE_KEY, JSON.stringify(nextState));
-  } catch {}
-}
 
 let state = readState();
 let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
@@ -180,13 +259,85 @@ function buildFormulaText(result, lang) {
   return `${cvStr} (${dStr} km) : ${expr} = ${exactStr} → ${roundedStr}`;
 }
 
+function hasActiveInvalidDraft() {
+  for (const fieldId of invalidDrafts.keys()) {
+    const rule = NUMERIC_RULES[fieldId];
+    if (!rule || rule.mode === null || rule.mode === state.distanceMode) return true;
+  }
+  return false;
+}
+
+function renderDraftAlerts(lang) {
+  const t = messages[lang];
+  for (const [fieldId, rule] of Object.entries(NUMERIC_RULES)) {
+    const input = el(fieldId);
+    if (!input) continue;
+    const errId = fieldId + 'DraftError';
+    const activeInvalid = invalidDrafts.has(fieldId) && (rule.mode === null || rule.mode === state.distanceMode);
+    if (!activeInvalid) {
+      el(errId)?.remove();
+      input.removeAttribute('aria-invalid');
+      input.removeAttribute('aria-errormessage');
+      continue;
+    }
+    const msgTemplate = rule.integer ? t.invalidIntMsg : t.invalidDraftMsg;
+    const msg = msgTemplate
+      .replace('{min}', formatNumber(rule.min, lang))
+      .replace('{max}', formatNumber(rule.max, lang));
+    let note = el(errId);
+    if (!note) {
+      note = document.createElement('small');
+      note.id = errId;
+      note.className = 'draft-error';
+      note.setAttribute('role', 'alert');
+      input.parentElement.insertAdjacentElement('afterend', note);
+    }
+    note.textContent = msg;
+    input.setAttribute('aria-invalid', 'true');
+    input.setAttribute('aria-errormessage', errId);
+  }
+}
+
 function render() {
   const lang = currentLang();
   const t = messages[lang];
+  const card = document.querySelector('.verdict-card');
+  const shareBtn = el('share');
+
+  renderDraftAlerts(lang);
+
+  // Sync mode/toggle UI regardless of invalid draft
+  for (const id of CV_BUTTON_IDS) {
+    const btn = el(id);
+    btn.setAttribute('aria-pressed', String(Number(btn.dataset.cv) === state.cv));
+  }
+  el('modeTrip').setAttribute('aria-pressed', String(state.distanceMode === 'trip'));
+  el('modeAnnual').setAttribute('aria-pressed', String(state.distanceMode === 'annual'));
+  el('tripPanel').hidden = state.distanceMode !== 'trip';
+  el('annualPanel').hidden = state.distanceMode === 'trip';
+
+  if (hasActiveInvalidDraft()) {
+    card.classList.remove('is-real', 'is-ten');
+    card.classList.add('is-pending');
+    el('verdictTitle').textContent = t.calcPendingLabel;
+    CK.retractDerivedOutputs(['verdictDiff', 'realTotal', 'tenTotal', 'formulaText', 'countedKm'], { placeholder: '—' });
+    el('taxSaved').hidden = true;
+    el('evTag').hidden = true;
+    el('otherTag').hidden = true;
+    el('tenNote').hidden = true;
+    el('cap40Warn').hidden = true;
+    el('barReal').style.width = '0%';
+    el('barTen').style.width = '0%';
+    if (shareBtn) shareBtn.disabled = true;
+    return;
+  }
+
+  if (shareBtn) shareBtn.disabled = false;
+  card.classList.remove('is-pending');
+
   const res = calculateComparison(state);
 
   // Verdict card state
-  const card = document.querySelector('.verdict-card');
   card.classList.remove('is-real', 'is-ten');
   if (res.winner === 'real') card.classList.add('is-real');
   else if (res.winner === 'ten') card.classList.add('is-ten');
@@ -238,18 +389,15 @@ function render() {
   }
 
   el('formulaText').textContent = buildFormulaText(res, lang);
-
-  // Sync inputs & toggles
   el('countedKm').textContent = formatNumber(res.countedKm, lang) + ' km';
-  for (const id of CV_BUTTON_IDS) {
-    const btn = el(id);
-    btn.setAttribute('aria-pressed', String(Number(btn.dataset.cv) === res.cv));
-  }
-  el('modeTrip').setAttribute('aria-pressed', String(res.distanceMode === 'trip'));
-  el('modeAnnual').setAttribute('aria-pressed', String(res.distanceMode === 'annual'));
-  el('tripPanel').hidden = res.distanceMode !== 'trip';
-  el('annualPanel').hidden = res.distanceMode === 'trip';
   el('cap40Warn').hidden = !res.exceeded40;
+}
+
+function updateLawReviewBanner() {
+  const banner = el('lawReviewBanner');
+  if (!banner) return;
+  const status = checkReviewDueStatus(new Date());
+  banner.hidden = !status.due;
 }
 
 function syncInputValuesFromState() {
@@ -278,6 +426,7 @@ function translate() {
   renderBoldText(el('guide40Body'), t.guide40Body);
   renderBoldText(el('guidePrivacyBody'), t.guidePrivacyBody);
   renderBoldText(el('guideDisclaimerBody'), t.guideDisclaimerBody);
+  updateLawReviewBanner();
 
   const fb = el('feedback');
   if (fb) {
@@ -318,22 +467,46 @@ document.addEventListener('keydown', event => {
   }
 });
 
-// Wire inputs
+// Wire inputs with strict non-destructive draft validation
 function updateState(patch) {
   state = { ...state, ...patch };
-  saveState(state);
+  if (!hasActiveInvalidDraft()) saveState(state);
   render();
 }
 
-function readPositiveInput(inputEl, max) {
-  const n = Number(inputEl.value);
-  if (!Number.isFinite(n) || n < 0) return 0;
-  return Math.min(max, n);
+function handleNumericField(fieldId) {
+  const input = el(fieldId);
+  const rule = NUMERIC_RULES[fieldId];
+  const raw = input.value.trim();
+  if (raw === '' || /[eE+]/.test(raw)) {
+    invalidDrafts.set(fieldId, input.value);
+    render();
+    return;
+  }
+  const normalized = raw.replace(',', '.');
+  if (!/^-?\d+(?:\.\d+)?$/.test(normalized)) {
+    invalidDrafts.set(fieldId, input.value);
+    render();
+    return;
+  }
+  const fracPart = normalized.split('.')[1];
+  const n = Number(normalized);
+  const tooManyDecimals = fracPart !== undefined && fracPart.length > rule.maxDecimals;
+  const badInteger = rule.integer && !Number.isInteger(n);
+  if (!Number.isFinite(n) || n < rule.min || n > rule.max || tooManyDecimals || badInteger) {
+    invalidDrafts.set(fieldId, input.value);
+    render();
+    return;
+  }
+  invalidDrafts.delete(fieldId);
+  updateState({ [fieldId]: n });
 }
 
-el('salary').addEventListener('input', () => {
-  updateState({ salary: readPositiveInput(el('salary'), 10000000) });
-});
+for (const fieldId of Object.keys(NUMERIC_RULES)) {
+  const input = el(fieldId);
+  input.addEventListener('input', () => handleNumericField(fieldId));
+  input.addEventListener('change', () => handleNumericField(fieldId));
+}
 
 for (const id of CV_BUTTON_IDS) {
   const btn = el(id);
@@ -351,30 +524,17 @@ el('modeTrip').addEventListener('click', () => {
 });
 
 el('modeAnnual').addEventListener('click', () => {
-  const res = calculateComparison(state);
-  state.annualKm = res.countedKm;
-  el('annualKm').value = String(state.annualKm);
+  if (!hasActiveInvalidDraft()) {
+    const res = calculateComparison(state);
+    state.annualKm = res.countedKm;
+    el('annualKm').value = String(state.annualKm);
+    invalidDrafts.delete('annualKm');
+  }
   updateState({ distanceMode: 'annual', annualKm: state.annualKm });
-});
-
-el('oneWayKm').addEventListener('input', () => {
-  updateState({ oneWayKm: readPositiveInput(el('oneWayKm'), 500) });
-});
-
-el('workDays').addEventListener('input', () => {
-  updateState({ workDays: readPositiveInput(el('workDays'), 366) });
 });
 
 el('cap40').addEventListener('change', () => {
   updateState({ capAt40: el('cap40').checked });
-});
-
-el('annualKm').addEventListener('input', () => {
-  updateState({ annualKm: readPositiveInput(el('annualKm'), 300000) });
-});
-
-el('otherExpenses').addEventListener('input', () => {
-  updateState({ otherExpenses: readPositiveInput(el('otherExpenses'), 100000) });
 });
 
 el('tmiRate').addEventListener('change', () => {
@@ -385,6 +545,10 @@ el('tmiRate').addEventListener('change', () => {
 el('share').addEventListener('click', async () => {
   const lang = currentLang();
   const t = messages[lang];
+  if (hasActiveInvalidDraft()) {
+    showToast(t.shareBlockedToast);
+    return;
+  }
   const res = calculateComparison(state);
   const verdict = res.winner === 'real' ? t.verdictReal
     : res.winner === 'ten' ? t.verdictTen : t.verdictTie;
@@ -406,9 +570,9 @@ el('share').addEventListener('click', async () => {
     }
   }
 
-  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+  if (navigator.clipboard?.writeText || typeof document.execCommand === 'function') {
     try {
-      await navigator.clipboard.writeText(text);
+      await copyWithSelection(text);
       showToast(t.copiedToast);
       return;
     } catch {}
@@ -421,6 +585,7 @@ el('reset').addEventListener('click', () => {
   const lang = currentLang();
   const t = messages[lang];
   pendingUndoState = { ...state };
+  invalidDrafts.clear();
   state = { ...DEFAULT_STATE };
   saveState(state);
   syncInputValuesFromState();
@@ -429,6 +594,7 @@ el('reset').addEventListener('click', () => {
     durationMs: 4500,
     onUndo: () => {
       if (!pendingUndoState) return;
+      invalidDrafts.clear();
       state = { ...pendingUndoState };
       pendingUndoState = null;
       saveState(state);
@@ -438,6 +604,29 @@ el('reset').addEventListener('click', () => {
     }
   });
 });
+
+async function copyWithSelection(text) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+  } catch { /* Try the selected text below. */ }
+  const field = document.createElement('textarea');
+  const focus = document.activeElement;
+  field.value = text;
+  field.readOnly = true;
+  field.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+  try {
+    (document.querySelector('dialog:modal') || document.body).append(field);
+    field.focus({ preventScroll: true });
+    field.select();
+    if (!document.execCommand('copy')) throw new Error('Copy unavailable');
+  } finally {
+    field.remove();
+    focus?.focus({ preventScroll: true });
+  }
+}
 
 syncInputValuesFromState();
 translate();

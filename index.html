@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html data-region="FR" lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -16,6 +16,8 @@
   <link rel="apple-touch-icon" href="./icons/app-180.png">
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
+  <script defer src="./calc-kit.js"></script>
+  <script defer src="./calc-descriptor.js"></script>
   <script defer src="./calc.js"></script>
   <script defer src="./locales.js"></script>
   <script defer src="./app.js"></script>
@@ -41,6 +43,10 @@
     <div id="errorBanner" class="error-banner" role="alert" hidden>
       <span id="errorMessage"></span>
       <button id="errorRecover" type="button">Reset</button>
+    </div>
+
+    <div id="lawReviewBanner" class="law-review-banner" role="status" hidden>
+      <span data-text="lawReviewNotice"></span>
     </div>
 
     <main class="workspace">
@@ -157,7 +163,7 @@
             <div class="sub-field">
               <label for="annualKm" data-text="annualKmLabel">Annual kilometers (km)</label>
               <div class="input-unit">
-                <input id="annualKm" type="number" inputmode="numeric" min="0" max="300000" step="100" value="10750">
+                <input id="annualKm" type="number" inputmode="numeric" min="0" max="300000" step="1" value="10750">
                 <span class="unit" dir="ltr">km</span>
               </div>
             </div>
@@ -177,7 +183,7 @@
           <div class="sub-field">
             <label for="tmiRate" data-text="tmiLabel">Marginal tax rate (TMI)</label>
             <select id="tmiRate">
-              <option value="0" data-text="tmiNone">—</option>
+              <option value="0" data-text="tmiNone">None (optional)</option>
               <option value="11" dir="ltr">11 %</option>
               <option value="30" dir="ltr">30 %</option>
               <option value="41" dir="ltr">41 %</option>
@@ -261,6 +267,7 @@
     <footer>
       <p data-text="author"></p>
       <div class="footer-links">
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne</a>
         <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=fr-frais-km&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
         <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
       </div>

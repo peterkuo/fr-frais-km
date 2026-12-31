@@ -2,7 +2,7 @@
 const prefix = 'webapp:' + self.registration.scope + ':';
 const installed = prefix + 'manual';
 const files = [
-  './', './index.html', './style.css', './calc.js', './locales.js', './app.js',
+  './', './index.html', './style.css', './calc-kit.js', './calc-descriptor.js', './calc.js', './locales.js', './app.js',
   './manifest.webmanifest', './version.js', './site.js', './download.js',
   './versions.js', './offline.html', './LICENSE',
   './icons/app-180.png', './icons/app-192.png', './icons/app-512.png'

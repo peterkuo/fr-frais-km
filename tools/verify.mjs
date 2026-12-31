@@ -10,7 +10,8 @@ import { validateDirectoryNames } from './directory-names.mjs';
 
 const require = createRequire(import.meta.url);
 const { messages, detectLanguage } = require('../locales.js');
-const { TAX_CONSTANTS, computeKilometricScale, computeTenPercentDeduction, calculateComparison } = require('../calc.js');
+const { LAW_META, checkReviewDueStatus, TAX_CONSTANTS, computeKilometricScale, computeTenPercentDeduction, calculateComparison, evaluateDescriptor } = require('../calc.js');
+const CalculatorDescriptor = require('../calc-descriptor.js');
 const read = file => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 
 test('manual update instructions require a visible update control', () => {
@@ -85,7 +86,9 @@ test('one portable file with same version and full license', () => {
   assert.ok(html.includes(read('LICENSE').trimEnd()));
   assert.match(read('version.js').trim(), /^const RELEASE = 'v(?:\d{3}|[1-9]\d{3,})';$/);
   assert.ok(html.includes(read('version.js').trim()));
-  const stripped = html.replace(/<a id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?[^"]*" target="_blank" rel="noopener noreferrer" data-text="feedback">[^<]*<\/a>/g, '');
+  const home = '<a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne</a>';
+  assert.ok(html.includes(home));
+  const stripped = html.replace(home, '').replace(/<a id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?[^"]*" target="_blank" rel="noopener noreferrer" data-text="feedback">[^<]*<\/a>/g, '');
   assert.doesNotMatch(stripped, /(?:href|src)\s*=|goatcounter|google-site-verification/i);
   assert.match(html, /id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?app=[^"&]+&amp;lang=en"/);
   assert.doesNotMatch(read('style.css'), /@import\b|url\(/i);
@@ -346,6 +349,8 @@ test('archive builder refuses networked, unlicensed or unsupported storage copie
   const html = read('offline.html'), license = read('LICENSE');
   const version = html.match(/const RELEASE = '(v\d+)';/)[1];
   assert.match(fixedHTML(html, version, license), /Content-Security-Policy/);
+  assert.throws(() => fixedHTML(html.replace('webApps/"', 'webApps/other"'), version, license));
+  assert.throws(() => fixedHTML(html + '<a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne</a>', version, license));
   assert.throws(() => fixedHTML(html + 'fetch(url)', version, license));
   assert.throws(() => fixedHTML(html, version, ''));
   assert.throws(() => fixedHTML(html + 'localStorage.clear()', version, license));
@@ -385,4 +390,44 @@ test('interactive controls with ids in index.html are wired in scripts', () => {
     const wired = new RegExp(`(['"\`#])${escaped}\\b`).test(scripts);
     assert.ok(wired, `Orphan <${tag} id="${id}"> in index.html is never referenced by any script`);
   }
+});
+
+test('LAW_META, reviewDue banner, and R110 #moreApps placement conform to spec', () => {
+  assert.equal(LAW_META.region, 'FR');
+  assert.equal(LAW_META.effectiveFrom, '2026-01-01');
+  assert.equal(LAW_META.reviewDue, '2027-03-01');
+  assert.ok(LAW_META.authority && LAW_META.officialUrl && LAW_META.taxYear);
+  assert.equal(checkReviewDueStatus(new Date('2027-02-28T12:00:00Z')).due, false);
+  assert.equal(checkReviewDueStatus(new Date('2027-03-02T12:00:00Z')).due, true);
+
+  const html = read('index.html');
+  assert.match(html, /id="lawReviewBanner"[^>]*hidden/);
+  assert.match(html, /<html[^>]*data-region="FR"/);
+  assert.match(html, /<dialog\b[\s\S]*id="moreApps"[\s\S]*<\/dialog>/);
+  const outsideDialog = html.replace(/<dialog\b[\s\S]*?<\/dialog>/g, '');
+  assert.doesNotMatch(outsideDialog, /id="moreApps"/);
+});
+
+test('calculator-kit engine matches all independent Oracles and fixes IEEE-754 float drift', () => {
+  assert.equal(CalculatorDescriptor.privacy.share, 'none');
+  assert.deepEqual(CalculatorDescriptor.privacy.shareFields, []);
+  const oracleDoc = JSON.parse(read('tools/oracles/index.json'));
+  for (const oc of oracleDoc.cases) {
+    const res = evaluateDescriptor(oc.input);
+    assert.equal(res.actionsAllowed, true, oc.id + ' failed: ' + res.reason);
+    assert.equal(res.snapshot.shareFragment, '', oc.id + ' must never emit shareFragment');
+    for (const [field, want] of Object.entries(oc.expected)) {
+      const gotRaw = res.snapshot.outputs[field];
+      const got = typeof gotRaw === 'bigint' ? gotRaw.toString() : gotRaw;
+      assert.deepEqual(got, want, `${oc.id}.${field}`);
+    }
+  }
+  // Verify exact float-drift regression fixes via calculateComparison adapter
+  const fix1 = calculateComparison({ salary: 145549.99, cv: 7, isElectric: true, distanceMode: 'annual', annualKm: 5000, otherExpenses: 0.50, tmiRate: 0 });
+  assert.equal(fix1.realTotalRounded, 4183);
+  const fix2 = calculateComparison({ salary: 75059.75, cv: 4, isElectric: true, distanceMode: 'trip', oneWayKm: 91.31, workDays: 292, capAt40: false, otherExpenses: 562.57, tmiRate: 41 });
+  assert.equal(fix2.countedKm, 53325);
+  assert.equal(fix2.realTotalRounded, 26607);
+  // Verify strict date window rejects out-of-window evaluationDate
+  assert.throws(() => calculateComparison({}, { evaluationDate: '2027-01-01' }), /date-outside-all-rulesets/);
 });

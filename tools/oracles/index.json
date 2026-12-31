@@ -1,0 +1,1065 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "fr-frais-km",
+  "cases": [
+    {
+      "id": "FR-KM-LAW-SPEC-01",
+      "kind": "official",
+      "origin": "official-example",
+      "ruleVersion": "fr-frais-km-2026-rev2025",
+      "sourceRefs": [
+        "S1:impots.gouv.fr/simulateur-bareme-kilometrique",
+        "docs/LAW-SPEC.md#Case-1"
+      ],
+      "input": {
+        "salary": "35000",
+        "cv": "5",
+        "isElectric": false,
+        "distanceMode": "annual",
+        "annualKm": "4000",
+        "otherExpenses": "0",
+        "tmiRate": "0"
+      },
+      "expected": {
+        "bracket": "upTo5k",
+        "deductionCents": "254400",
+        "deductionWholeEur": "2544",
+        "realTotalWholeEur": "2544",
+        "tenDeductionWholeEur": "3500",
+        "winner": "ten",
+        "diffEur": "-956",
+        "absDiffEur": "956"
+      },
+      "derivation": [
+        "5 CV, d = 4 000 km (<= 5 000 km), thermique : 4 000 × 0,636 = 2 544,00 €",
+        "Abattement 10 % sur 35 000 € = 3 500,00 €",
+        "2 544 - 3 500 = -956 € -> conserver l'abattement de 10 %"
+      ]
+    },
+    {
+      "id": "FR-KM-LAW-SPEC-02",
+      "kind": "official",
+      "origin": "official-example",
+      "ruleVersion": "fr-frais-km-2026-rev2025",
+      "sourceRefs": [
+        "S1:impots.gouv.fr/simulateur-bareme-kilometrique",
+        "docs/LAW-SPEC.md#Case-2"
+      ],
+      "input": {
+        "salary": "35000",
+        "cv": "6",
+        "isElectric": true,
+        "distanceMode": "annual",
+        "annualKm": "4000",
+        "otherExpenses": "0",
+        "tmiRate": "0"
+      },
+      "expected": {
+        "bracket": "upTo5k",
+        "baseMilliEur": "2660000",
+        "evMultiplierPct": "120",
+        "deductionCents": "319200",
+        "deductionWholeEur": "3192"
+      },
+      "derivation": [
+        "6 CV, d = 4 000 km : 4 000 × 0,665 = 2 660,00 €",
+        "Majoration 100 % électrique (+20 %) : 2 660 × 1,20 = 3 192,00 €"
+      ]
+    },
+    {
+      "id": "FR-KM-LAW-SPEC-03",
+      "kind": "official",
+      "origin": "official-example",
+      "ruleVersion": "fr-frais-km-2026-rev2025",
+      "sourceRefs": [
+        "S1:impots.gouv.fr/simulateur-bareme-kilometrique",
+        "S2:service-public.fr/F1989",
+        "docs/LAW-SPEC.md#Case-3"
+      ],
+      "input": {
+        "salary": "35000",
+        "cv": "5",
+        "isElectric": true,
+        "distanceMode": "annual",
+        "annualKm": "12000",
+        "otherExpenses": "0",
+        "tmiRate": "0"
+      },
+      "expected": {
+        "bracket": "mid",
+        "baseMilliEur": "5679000",
+        "evMultiplierPct": "120",
+        "deductionCents": "681480",
+        "deductionWholeEur": "6815",
+        "winner": "real",
+        "diffEur": "3315"
+      },
+      "derivation": [
+        "5 CV, d = 12 000 km (5 001–20 000 km) : (12 000 × 0,357) + 1 395 = 4 284 + 1 395 = 5 679,00 €",
+        "Majoration 100 % électrique (+20 %) : 5 679 × 1,20 = 6 814,80 €",
+        "Arrondi à l'euro le plus proche : 6 815 € vs 3 500 € -> +3 315 €"
+      ]
+    },
+    {
+      "id": "FR-KM-LAW-SPEC-04",
+      "kind": "official",
+      "origin": "official-example",
+      "ruleVersion": "fr-frais-km-2026-rev2025",
+      "sourceRefs": [
+        "S1:impots.gouv.fr/simulateur-bareme-kilometrique",
+        "docs/LAW-SPEC.md#Case-4"
+      ],
+      "input": {
+        "salary": "35000",
+        "cv": "3",
+        "isElectric": false,
+        "distanceMode": "annual",
+        "annualKm": "25000",
+        "otherExpenses": "0",
+        "tmiRate": "0"
+      },
+      "expected": {
+        "bracket": "over20k",
+        "deductionCents": "925000",
+        "deductionWholeEur": "9250",
+        "winner": "real",
+        "diffEur": "5750"
+      },
+      "derivation": [
+        "3 CV, d = 25 000 km (> 20 000 km) : 25 000 × 0,370 = 9 250,00 €"
+      ]
+    },
+    {
+      "id": "FR-KM-LAW-SPEC-05",
+      "kind": "official",
+      "origin": "official-example",
+      "ruleVersion": "fr-frais-km-2026-rev2025",
+      "sourceRefs": [
+        "S1:impots.gouv.fr/simulateur-bareme-kilometrique",
+        "docs/LAW-SPEC.md#Case-5"
+      ],
+      "input": {
+        "salary": "35000",
+        "cv": "7",
+        "isElectric": false,
+        "distanceMode": "annual",
+        "annualKm": "10000",
+        "otherExpenses": "0",
+        "tmiRate": "0"
+      },
+      "expected": {
+        "bracket": "mid",
+        "deductionCents": "545500",
+        "deductionWholeEur": "5455",
+        "winner": "real",
+        "diffEur": "1955"
+      },
+      "derivation": [
+        "7 CV+, d = 10 000 km (5 001–20 000 km) : (10 000 × 0,394) + 1 515 = 3 940 + 1 515 = 5 455,00 €"
+      ]
+    },
+    {
+      "id": "FR-KM-DEFAULT-35K-5CV-TRIP",
+      "kind": "normal",
+      "origin": "historical-regression",
+      "ruleVersion": "fr-frais-km-2026-rev2025",
+      "sourceRefs": [
+        "S1:impots.gouv.fr/simulateur-bareme-kilometrique",
+        "fr-frais-km/tools/verify.mjs"
+      ],
+      "input": {
+        "salary": "35000",
+        "cv": "5",
+        "isElectric": false,
+        "distanceMode": "trip",
+        "oneWayKm": "25",
+        "workDays": "215",
+        "capAt40": true,
+        "otherExpenses": "0",
+        "tmiRate": "0"
+      },
+      "expected": {
+        "countedKm": "10750",
+        "exceeded40": false,
+        "bracket": "mid",
+        "deductionCents": "523275",
+        "deductionWholeEur": "5233",
+        "tenDeductionWholeEur": "3500",
+        "tenStatus": "standard",
+        "winner": "real",
+        "diffEur": "1733",
+        "absDiffEur": "1733",
+        "taxableBaseRealEur": "29767",
+        "taxableBaseTenEur": "31500"
+      },
+      "derivation": [
+        "25 km × 2 × 215 jours = 10 750 km (<= 40 km aller)",
+        "5 CV, tranche 5 001–20 000 km : (10 750 × 0,357) + 1 395 = 3 837,75 + 1 395 = 5 232,75 €",
+        "Arrondi euro : 5 233 € vs abattement 10 % (3 500 €) -> frais réels +1 733 €"
+      ]
+    },
+    {
+      "id": "FR-KM-BRACKET-5000-5CV",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "fr-frais-km-2026-rev2025",
+      "sourceRefs": [
+        "S1:impots.gouv.fr/simulateur-bareme-kilometrique"
+      ],
+      "input": {
+        "salary": "35000",
+        "cv": "5",
+        "isElectric": false,
+        "distanceMode": "annual",
+        "annualKm": "5000",
+        "otherExpenses": "0",
+        "tmiRate": "0"
+      },
+      "expected": {
+        "bracket": "upTo5k",
+        "deductionCents": "318000",
+        "deductionWholeEur": "3180"
+      },
+      "derivation": [
+        "5 CV, d = 5 000 km (borne supérieure tranche 1) : 5 000 × 0,636 = 3 180,00 €"
+      ]
+    },
+    {
+      "id": "FR-KM-BRACKET-5001-5CV",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "fr-frais-km-2026-rev2025",
+      "sourceRefs": [
+        "S1:impots.gouv.fr/simulateur-bareme-kilometrique"
+      ],
+      "input": {
+        "salary": "35000",
+        "cv": "5",
+        "isElectric": false,
+        "distanceMode": "annual",
+        "annualKm": "5001",
+        "otherExpenses": "0",
+        "tmiRate": "0"
+      },
+      "expected": {
+        "bracket": "mid",
+        "baseMilliEur": "3180357",
+        "deductionCents": "318036",
+        "deductionWholeEur": "3180"
+      },
+      "derivation": [
+        "5 CV, d = 5 001 km (borne inférieure tranche 2) : (5 001 × 0,357) + 1 395 = 1 785,357 + 1 395 = 3 180,357 €",
+        "Arrondi centime HALF_UP = 3 180,36 € ; arrondi euro = 3 180 €"
+      ]
+    },
+    {
+      "id": "FR-KM-BRACKET-20000-5CV",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "fr-frais-km-2026-rev2025",
+      "sourceRefs": [
+        "S1:impots.gouv.fr/simulateur-bareme-kilometrique"
+      ],
+      "input": {
+        "salary": "35000",
+        "cv": "5",
+        "isElectric": false,
+        "distanceMode": "annual",
+        "annualKm": "20000",
+        "otherExpenses": "0",
+        "tmiRate": "0"
+      },
+      "expected": {
+        "bracket": "mid",
+        "deductionCents": "853500",
+        "deductionWholeEur": "8535"
+      },
+      "derivation": [
+        "5 CV, d = 20 000 km (borne supérieure tranche 2) : (20 000 × 0,357) + 1 395 = 7 140 + 1 395 = 8 535,00 €"
+      ]
+    },
+    {
+      "id": "FR-KM-BRACKET-20001-5CV",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "fr-frais-km-2026-rev2025",
+      "sourceRefs": [
+        "S1:impots.gouv.fr/simulateur-bareme-kilometrique"
+      ],
+      "input": {
+        "salary": "35000",
+        "cv": "5",
+        "isElectric": false,
+        "distanceMode": "annual",
+        "annualKm": "20001",
+        "otherExpenses": "0",
+        "tmiRate": "0"
+      },
+      "expected": {
+        "bracket": "over20k",
+        "baseMilliEur": "8540427",
+        "deductionCents": "854043",
+        "deductionWholeEur": "8540"
+      },
+      "derivation": [
+        "5 CV, d = 20 001 km (borne inférieure tranche 3) : 20 001 × 0,427 = 8 540,427 €",
+        "Arrondi centime HALF_UP = 8 540,43 € ; arrondi euro = 8 540 €"
+      ]
+    },
+    {
+      "id": "FR-KM-4CV-EV-3000KM-OTHER",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "fr-frais-km-2026-rev2025",
+      "sourceRefs": [
+        "S1:impots.gouv.fr/simulateur-bareme-kilometrique"
+      ],
+      "input": {
+        "salary": "35000",
+        "cv": "4",
+        "isElectric": true,
+        "distanceMode": "annual",
+        "annualKm": "3000",
+        "otherExpenses": "450,50",
+        "tmiRate": "0"
+      },
+      "expected": {
+        "deductionCents": "218160",
+        "realTotalCents": "263210",
+        "realTotalWholeEur": "2632",
+        "tenDeductionWholeEur": "3500",
+        "winner": "ten",
+        "diffEur": "-868",
+        "absDiffEur": "868"
+      },
+      "derivation": [
+        "4 CV, 3 000 km : 3 000 × 0,606 = 1 818,00 € ; × 1,20 (EV) = 2 181,60 €",
+        "+ 450,50 € autres frais = 2 632,10 € -> 2 632 € vs 3 500 € (-868 €)"
+      ]
+    },
+    {
+      "id": "FR-KM-TEN-SALARY-CAP-300",
+      "kind": "boundary",
+      "origin": "historical-regression",
+      "ruleVersion": "fr-frais-km-2026-rev2025",
+      "sourceRefs": [
+        "impots.gouv.fr:abattement-10pct-2026",
+        "fr-frais-km/tools/verify.mjs"
+      ],
+      "input": {
+        "salary": "300",
+        "cv": "5",
+        "isElectric": false,
+        "distanceMode": "annual",
+        "annualKm": "0",
+        "otherExpenses": "0",
+        "tmiRate": "0"
+      },
+      "expected": {
+        "tenStatus": "salaryCap",
+        "tenDeductionCents": "30000",
+        "tenDeductionWholeEur": "300",
+        "winner": "ten"
+      },
+      "derivation": [
+        "Salaire 300 € < plancher 509 € -> abattement plafonné au salaire = 300 €"
+      ]
+    },
+    {
+      "id": "FR-KM-TEN-FLOOR-4000",
+      "kind": "boundary",
+      "origin": "historical-regression",
+      "ruleVersion": "fr-frais-km-2026-rev2025",
+      "sourceRefs": [
+        "impots.gouv.fr:abattement-10pct-2026",
+        "fr-frais-km/tools/verify.mjs"
+      ],
+      "input": {
+        "salary": "4000",
+        "cv": "5",
+        "isElectric": false,
+        "distanceMode": "annual",
+        "annualKm": "0",
+        "otherExpenses": "0",
+        "tmiRate": "0"
+      },
+      "expected": {
+        "tenStatus": "floor",
+        "tenDeductionCents": "50900",
+        "tenDeductionWholeEur": "509",
+        "winner": "ten"
+      },
+      "derivation": [
+        "10 % de 4 000 € = 400 € < plancher 509 € (revenus 2025) -> 509 €"
+      ]
+    },
+    {
+      "id": "FR-KM-TEN-CEILING-200000",
+      "kind": "boundary",
+      "origin": "historical-regression",
+      "ruleVersion": "fr-frais-km-2026-rev2025",
+      "sourceRefs": [
+        "impots.gouv.fr:abattement-10pct-2026",
+        "fr-frais-km/tools/verify.mjs"
+      ],
+      "input": {
+        "salary": "200000",
+        "cv": "5",
+        "isElectric": false,
+        "distanceMode": "annual",
+        "annualKm": "0",
+        "otherExpenses": "0",
+        "tmiRate": "0"
+      },
+      "expected": {
+        "tenStatus": "ceiling",
+        "tenDeductionCents": "1455500",
+        "tenDeductionWholeEur": "14555",
+        "winner": "ten"
+      },
+      "derivation": [
+        "10 % de 200 000 € = 20 000 € > plafond 14 555 € (revenus 2025) -> 14 555 €"
+      ]
+    },
+    {
+      "id": "FR-KM-TIE-26450-3CV-5000",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "fr-frais-km-2026-rev2025",
+      "sourceRefs": [
+        "S1:impots.gouv.fr/simulateur-bareme-kilometrique",
+        "impots.gouv.fr:abattement-10pct-2026"
+      ],
+      "input": {
+        "salary": "26450",
+        "cv": "3",
+        "isElectric": false,
+        "distanceMode": "annual",
+        "annualKm": "5000",
+        "otherExpenses": "0",
+        "tmiRate": "0"
+      },
+      "expected": {
+        "realTotalWholeEur": "2645",
+        "tenDeductionWholeEur": "2645",
+        "winner": "tie",
+        "diffEur": "0",
+        "absDiffEur": "0",
+        "taxableBaseRealEur": "23805",
+        "taxableBaseTenEur": "23805"
+      },
+      "derivation": [
+        "3 CV, 5 000 km : 5 000 × 0,529 = 2 645,00 €",
+        "10 % de 26 450 € = 2 645,00 € -> égalité exacte (base imposable 23 805 €)"
+      ]
+    },
+    {
+      "id": "FR-KM-COMMUTE-CAP-60KM",
+      "kind": "boundary",
+      "origin": "historical-regression",
+      "ruleVersion": "fr-frais-km-2026-rev2025",
+      "sourceRefs": [
+        "S2:service-public.fr/F1989",
+        "fr-frais-km/tools/verify.mjs"
+      ],
+      "input": {
+        "salary": "35000",
+        "cv": "5",
+        "isElectric": false,
+        "distanceMode": "trip",
+        "oneWayKm": "60",
+        "workDays": "200",
+        "capAt40": true,
+        "otherExpenses": "0",
+        "tmiRate": "0"
+      },
+      "expected": {
+        "countedKm": "16000",
+        "exceeded40": true,
+        "deductionCents": "710700",
+        "deductionWholeEur": "7107"
+      },
+      "derivation": [
+        "60 km aller plafonné à 40 km -> 40 × 2 × 200 = 16 000 km",
+        "5 CV, 16 000 km : (16 000 × 0,357) + 1 395 = 5 712 + 1 395 = 7 107,00 €"
+      ]
+    },
+    {
+      "id": "FR-KM-ZERO-ALL",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "fr-frais-km-2026-rev2025",
+      "sourceRefs": [
+        "S1:impots.gouv.fr/simulateur-bareme-kilometrique"
+      ],
+      "input": {
+        "salary": "0",
+        "cv": "5",
+        "isElectric": true,
+        "distanceMode": "annual",
+        "annualKm": "0",
+        "otherExpenses": "0",
+        "tmiRate": "0"
+      },
+      "expected": {
+        "tenStatus": "zero",
+        "deductionCents": "0",
+        "realTotalWholeEur": "0",
+        "tenDeductionWholeEur": "0",
+        "winner": "tie",
+        "absDiffEur": "0"
+      },
+      "derivation": [
+        "Salaire 0 € et 0 km -> les deux déductions valent 0 € (égalité)"
+      ]
+    },
+    {
+      "id": "FR-KM-TMI-30-HIGH-SALARY",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "fr-frais-km-2026-rev2025",
+      "sourceRefs": [
+        "S1:impots.gouv.fr/simulateur-bareme-kilometrique",
+        "fr-frais-km/tools/verify.mjs"
+      ],
+      "input": {
+        "salary": "100000",
+        "cv": "3",
+        "isElectric": false,
+        "distanceMode": "annual",
+        "annualKm": "5000",
+        "otherExpenses": "0",
+        "tmiRate": "30"
+      },
+      "expected": {
+        "realTotalWholeEur": "2645",
+        "tenDeductionWholeEur": "10000",
+        "winner": "ten",
+        "diffEur": "-7355",
+        "absDiffEur": "7355",
+        "estimatedTaxDeltaEur": "2207"
+      },
+      "derivation": [
+        "3 CV, 5 000 km = 2 645 € vs 10 % de 100 000 € = 10 000 € -> écart 7 355 €",
+        "Économie estimée à TMI 30 % : 7 355 × 0,30 = 2 206,50 € -> HALF_UP = 2 207 €"
+      ]
+    },
+    {
+      "id": "FR-KM-FLOAT-FIX-7CV-EV-5000",
+      "kind": "historical-regression",
+      "origin": "historical-regression",
+      "ruleVersion": "fr-frais-km-2026-rev2025",
+      "sourceRefs": [
+        "S1:impots.gouv.fr/simulateur-bareme-kilometrique",
+        "CGI-art-1657"
+      ],
+      "input": {
+        "salary": "145549,99",
+        "cv": "7",
+        "isElectric": true,
+        "distanceMode": "annual",
+        "annualKm": "5000",
+        "otherExpenses": "0,50",
+        "tmiRate": "0"
+      },
+      "expected": {
+        "bracket": "upTo5k",
+        "deductionCents": "418200",
+        "realTotalCents": "418250",
+        "realTotalWholeEur": "4183",
+        "tenDeductionWholeEur": "14555",
+        "tenStatus": "standard",
+        "winner": "ten",
+        "diffEur": "-10372",
+        "absDiffEur": "10372"
+      },
+      "derivation": [
+        "7 CV+, 5 000 km : 5 000 × 0,697 = 3 485,00 € ; × 1,20 (EV) = 4 182,00 €",
+        "+ 0,50 € autres frais = 4 182,50 € exact -> HALF_UP = 4 183 € (corrige la dérive IEEE-754 4 182,4999999999995 -> 4 182 €)"
+      ]
+    },
+    {
+      "id": "FR-KM-FLOAT-FIX-4CV-EV-53325",
+      "kind": "historical-regression",
+      "origin": "historical-regression",
+      "ruleVersion": "fr-frais-km-2026-rev2025",
+      "sourceRefs": [
+        "S1:impots.gouv.fr/simulateur-bareme-kilometrique",
+        "CGI-art-1657"
+      ],
+      "input": {
+        "salary": "75059,75",
+        "cv": "4",
+        "isElectric": true,
+        "distanceMode": "trip",
+        "oneWayKm": "91,31",
+        "workDays": "292",
+        "capAt40": false,
+        "otherExpenses": "562,57",
+        "tmiRate": "41"
+      },
+      "expected": {
+        "countedKm": "53325",
+        "exceeded40": true,
+        "bracket": "over20k",
+        "deductionCents": "2604393",
+        "realTotalCents": "2660650",
+        "realTotalWholeEur": "26607",
+        "tenDeductionWholeEur": "7506",
+        "winner": "real",
+        "diffEur": "19101",
+        "absDiffEur": "19101",
+        "estimatedTaxDeltaEur": "7831"
+      },
+      "derivation": [
+        "91,31 × 2 × 292 = 53 325,04 -> 53 325 km",
+        "4 CV, 53 325 km : 53 325 × 0,407 = 21 703,275 € ; × 1,20 (EV) = 26 043,930 €",
+        "+ 562,57 € autres frais = 26 606,500 € exact -> HALF_UP = 26 607 € (corrige la dérive IEEE-754 26 606,499999999996 -> 26 606 €)"
+      ]
+    }
+  ],
+  "r230Probes": {
+    "amount": {
+      "basis": "FR-KM-AMOUNT-001: Non-negative EUR cents up to 10,000,000.00 with French space/NNBSP grouping and comma decimal",
+      "digits": 2,
+      "decimal": ",",
+      "allowGrouping": false,
+      "allowSpaceGrouping": true,
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "max": "1000000000",
+      "grouped": [
+        "35 000,00",
+        3500000
+      ],
+      "extra": [
+        [
+          "35 000,50",
+          3500050
+        ],
+        [
+          "35000,5",
+          3500050
+        ],
+        [
+          "35000.50",
+          null
+        ],
+        [
+          "35000,123",
+          null
+        ],
+        [
+          "1 23",
+          null
+        ],
+        [
+          "-1",
+          null
+        ],
+        [
+          "10000000",
+          1000000000
+        ],
+        [
+          "10000000,01",
+          null
+        ]
+      ]
+    },
+    "fields": {
+      "salaryField": {
+        "basis": "FR-KM-FIELD-SALARY-001: Invalid EUR salary retracts tenDeductionCents and recovers cleanly",
+        "field": "salary",
+        "outputId": "tenDeductionCents",
+        "valid": [
+          "35000",
+          350000
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1",
+            null
+          ],
+          [
+            "35000.50",
+            null
+          ],
+          [
+            "10000001",
+            null
+          ],
+          [
+            "0",
+            0
+          ],
+          [
+            "35 000,00",
+            350000
+          ]
+        ]
+      },
+      "annualKmField": {
+        "basis": "FR-KM-FIELD-ANNUAL-KM-001: Negative or non-integer annualKm retracts deductionCents (FR-FRAIS-KM-P2-001)",
+        "field": "annualKm",
+        "outputId": "deductionCents",
+        "valid": [
+          {
+            "distanceMode": "annual",
+            "annualKm": "10000"
+          },
+          496500
+        ],
+        "cases": [
+          [
+            {
+              "distanceMode": "annual",
+              "annualKm": ""
+            },
+            null
+          ],
+          [
+            {
+              "distanceMode": "annual",
+              "annualKm": "-1"
+            },
+            null
+          ],
+          [
+            {
+              "distanceMode": "annual",
+              "annualKm": "1000,5"
+            },
+            null
+          ],
+          [
+            {
+              "distanceMode": "annual",
+              "annualKm": "300001"
+            },
+            null
+          ],
+          [
+            {
+              "distanceMode": "annual",
+              "annualKm": "0"
+            },
+            0
+          ],
+          [
+            {
+              "distanceMode": "annual",
+              "annualKm": "4000"
+            },
+            254400
+          ]
+        ]
+      },
+      "oneWayKmField": {
+        "basis": "FR-KM-FIELD-ONEWAY-001: Invalid oneWayKm retracts countedKm and recovers cleanly",
+        "field": "oneWayKm",
+        "outputId": "countedKm",
+        "valid": [
+          "25",
+          10750
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-5",
+            null
+          ],
+          [
+            "500,01",
+            null
+          ],
+          [
+            "25.5",
+            null
+          ],
+          [
+            "0",
+            0
+          ],
+          [
+            "25,5",
+            10965
+          ]
+        ]
+      },
+      "workDaysField": {
+        "basis": "FR-KM-FIELD-WORKDAYS-001: Invalid workDays (>366, negative, fractional) retracts countedKm",
+        "field": "workDays",
+        "outputId": "countedKm",
+        "valid": [
+          "215",
+          10750
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1",
+            null
+          ],
+          [
+            "367",
+            null
+          ],
+          [
+            "215,5",
+            null
+          ],
+          [
+            "0",
+            0
+          ],
+          [
+            "200",
+            10000
+          ]
+        ]
+      },
+      "otherExpensesField": {
+        "basis": "FR-KM-FIELD-OTHER-001: Invalid otherExpenses retracts realTotalCents",
+        "field": "otherExpenses",
+        "outputId": "realTotalCents",
+        "valid": [
+          "100",
+          533275
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-10",
+            null
+          ],
+          [
+            "100000,01",
+            null
+          ],
+          [
+            "10,123",
+            null
+          ],
+          [
+            "0",
+            523275
+          ],
+          [
+            "450,50",
+            568325
+          ]
+        ]
+      }
+    },
+    "boundaries": {
+      "kmBracket5kBoundary": {
+        "basis": "FR-KM-BRACKET-5000-BOUNDARY: 5 CV thermal transitions from <=5,000 km to 5,001-20,000 km",
+        "field": "annualKm",
+        "outputId": "deductionCents",
+        "before": [
+          {
+            "distanceMode": "annual",
+            "cv": "5",
+            "isElectric": false,
+            "annualKm": "5000"
+          },
+          318000
+        ],
+        "at": [
+          {
+            "distanceMode": "annual",
+            "cv": "5",
+            "isElectric": false,
+            "annualKm": "5001"
+          },
+          318036
+        ],
+        "after": [
+          {
+            "distanceMode": "annual",
+            "cv": "5",
+            "isElectric": false,
+            "annualKm": "5002"
+          },
+          318071
+        ]
+      },
+      "kmBracket20kBoundary": {
+        "basis": "FR-KM-BRACKET-20000-BOUNDARY: 5 CV thermal transitions from 5,001-20,000 km to >20,000 km",
+        "field": "annualKm",
+        "outputId": "deductionCents",
+        "before": [
+          {
+            "distanceMode": "annual",
+            "cv": "5",
+            "isElectric": false,
+            "annualKm": "20000"
+          },
+          853500
+        ],
+        "at": [
+          {
+            "distanceMode": "annual",
+            "cv": "5",
+            "isElectric": false,
+            "annualKm": "20001"
+          },
+          854043
+        ],
+        "after": [
+          {
+            "distanceMode": "annual",
+            "cv": "5",
+            "isElectric": false,
+            "annualKm": "20002"
+          },
+          854085
+        ]
+      },
+      "tenPercentFloorBoundary": {
+        "basis": "FR-KM-TEN-FLOOR-5090: 10% deduction transitions from 509 EUR floor to standard at 5,090 EUR salary",
+        "field": "salary",
+        "outputId": "tenStatus",
+        "before": [
+          {
+            "salary": "5089,99"
+          },
+          "floor"
+        ],
+        "at": [
+          {
+            "salary": "5090,00"
+          },
+          "standard"
+        ],
+        "after": [
+          {
+            "salary": "5090,01"
+          },
+          "standard"
+        ]
+      },
+      "tenPercentCeilingBoundary": {
+        "basis": "FR-KM-TEN-CEILING-145550: 10% deduction transitions from standard to 14,555 EUR cap above 145,550 EUR salary",
+        "field": "salary",
+        "outputId": "tenStatus",
+        "before": [
+          {
+            "salary": "145549,99"
+          },
+          "standard"
+        ],
+        "at": [
+          {
+            "salary": "145550,00"
+          },
+          "standard"
+        ],
+        "after": [
+          {
+            "salary": "145550,01"
+          },
+          "ceiling"
+        ]
+      },
+      "commute40kmCapBoundary": {
+        "basis": "FR-KM-COMMUTE-40KM-CAP: Standard 40 km one-way cap freezes countedKm at 17,200 km (215 workdays)",
+        "field": "oneWayKm",
+        "outputId": "countedKm",
+        "before": [
+          {
+            "distanceMode": "trip",
+            "capAt40": true,
+            "workDays": "215",
+            "oneWayKm": "39,99"
+          },
+          17196
+        ],
+        "at": [
+          {
+            "distanceMode": "trip",
+            "capAt40": true,
+            "workDays": "215",
+            "oneWayKm": "40,00"
+          },
+          17200
+        ],
+        "after": [
+          {
+            "distanceMode": "trip",
+            "capAt40": true,
+            "workDays": "215",
+            "oneWayKm": "40,01"
+          },
+          17200
+        ]
+      }
+    },
+    "comparisons": {
+      "realVsTenComparison": {
+        "basis": "FR-KM-COMPARE-001: Compare net taxable salary base (salary - deduction) across frais réels win, 10% win, and exact tie",
+        "field": "salary",
+        "outputId": "taxableBaseComparison",
+        "quotes": [
+          {
+            "input": {
+              "salary": "35000",
+              "cv": "5",
+              "isElectric": false,
+              "distanceMode": "annual",
+              "annualKm": "10750",
+              "otherExpenses": "0"
+            },
+            "totals": [
+              29767,
+              31500
+            ]
+          },
+          {
+            "input": {
+              "salary": "100000",
+              "cv": "3",
+              "isElectric": false,
+              "distanceMode": "annual",
+              "annualKm": "5000",
+              "otherExpenses": "0"
+            },
+            "totals": [
+              97355,
+              90000
+            ]
+          },
+          {
+            "input": {
+              "salary": "26450",
+              "cv": "3",
+              "isElectric": false,
+              "distanceMode": "annual",
+              "annualKm": "5000",
+              "otherExpenses": "0"
+            },
+            "totals": [
+              23805,
+              23805
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
